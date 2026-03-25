@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Avillion Residences — Plot Management</title>
+
+<!-- ═══════ FONTS ═══════ -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Montserrat:wght@300;400;500;600;700&family=Great+Vibes&display=swap" rel="stylesheet"/>
+
+<style>
+/* ═══════════════════════════════════════════════════════
+   DESIGN TOKENS — Avillion Brand System
+═══════════════════════════════════════════════════════ */
+:root {
+  --black:       #0A0A0A;
+  --gold:        #C9A96E;
+  --gold-light:  #E8D5A9;
+  --gold-dark:   #9A7A48;
+  --cream:       #F5F0E8;
+  --cream-dark:  #EDE6D6;
+  --white:       #FFFFFF;
+  --red-accent:  #C0392B;
+  --navy:        #1A1A2E;
+  --gray-mid:    #666666;
+  --gray-light:  #CCCCCC;
+  --border:      rgba(201,169,110,0.25);
+
+  /* Status colours */
+  --available:   #27AE60;
+  --available-bg:#E8F5E9;
+  --sold:        #C0392B;
+  --sold-bg:     #FFEBEE;
+  --hold:        #F39C12;
+  --hold-bg:     #FFF8E1;
+  --waitlist:    #2980B9;
+  --waitlist-bg: #E3F2FD;
+
+  --font-display: 'Cormorant Garamond', serif;
+  --font-ui:      'Montserrat', sans-serif;
+  --font-script:  'Great Vibes', cursive;
+
+  --radius: 6px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.35);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════════════════ */
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html,body { height:100%; overflow:hidden; font-family:var(--font-ui); background:var(--black); color:var(--white); }
+button { cursor:pointer; border:none; background:none; font-family:inherit; }
+input,select,textarea { font-family:inherit; }
+
+/* ═══════════════════════════════════════════════════════
+   LOGIN SCREEN
+═══════════════════════════════════════════════════════ */
+#login-screen {
+  position:fixed; inset:0; z-index:1000;
+  background: radial-gradient(ellipse at center top, #1a1208 0%, #0A0A0A 70%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:32px;
+}
+.login-logo { text-align:center; }
+.login-logo .script { font-family:var(--font-script); font-size:52px; color:var(--white); line-height:1; }
+.login-logo .sub { font-family:var(--font-display); font-size:13px; letter-spacing:0.4em; color:var(--gold); margin-top:4px; }
+.login-logo .tagline { font-size:9px; letter-spacing:0.3em; color:var(--gray-mid); margin-top:6px; }
+.login-divider { width:120px; height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
+
+.login-card {
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:36px 40px;
+  width:min(380px,90vw);
+  text-align:center;
+  backdrop-filter:blur(12px);
+}
+.login-card h2 {
+  font-family:var(--font-display);
+  font-size:18px; font-weight:400;
+  color:var(--gold); letter-spacing:0.15em;
+  margin-bottom:24px;
+}
+.pin-dots { display:flex; gap:12px; justify-content:center; margin-bottom:24px; }
+.pin-dot {
+  width:14px; height:14px;
+  border-radius:50%;
+  border:2px solid var(--gold);
+  background:transparent;
+  transition:background 0.2s;
+}
+.pin-dot.filled { background:var(--gold); }
+.pin-keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.pin-btn {
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(201,169,110,0.2);
+  border-radius:8px;
+  color:var(--white);
+  font-size:18px; font-weight:400;
+  padding:16px;
+  transition:all 0.15s;
+  font-family:var(--font-display);
+}
+.pin-btn:hover { background:rgba(201,169,110,0.15); border-color:var(--gold); }
+.pin-btn:active { transform:scale(0.95); }
+.pin-btn.wide { grid-column:span 2; font-size:13px; letter-spacing:0.1em; }
+.pin-error { color:var(--sold); font-size:11px; letter-spacing:0.1em; height:16px; margin-top:8px; }
+.role-pills { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+.role-pill {
+  font-size:9px; letter-spacing:0.12em;
+  padding:4px 10px; border-radius:20px;
+  border:1px solid var(--border);
+  color:var(--gray-mid);
+}
+
+/* ═══════════════════════════════════════════════════════
+   MAIN APP SHELL
+═══════════════════════════════════════════════════════ */
+#app { display:none; flex-direction:column; height:100vh; }
+#app.active { display:flex; }
+
+/* ── Top bar ── */
+#topbar {
+  height:54px; min-height:54px;
+  background:var(--black);
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:center;
+  padding:0 20px; gap:16px;
+  position:relative; z-index:100;
+}
+.topbar-logo { font-family:var(--font-script); font-size:24px; color:var(--white); line-height:1; white-space:nowrap; }
+.topbar-sub { font-size:8px; letter-spacing:0.35em; color:var(--gold); font-family:var(--font-ui); margin-left:4px; }
+.topbar-sep { flex:1; }
+.role-badge {
+  font-size:9px; letter-spacing:0.18em;
+  padding:4px 12px; border-radius:20px;
+  font-weight:600;
+}
+.role-badge.head      { background:rgba(201,169,110,0.15); color:var(--gold); border:1px solid var(--gold); }
+.role-badge.sales     { background:rgba(41,128,185,0.15); color:#5DADE2; border:1px solid #2980B9; }
+.role-badge.bigscreen { background:rgba(255,255,255,0.05); color:var(--gray-light); border:1px solid var(--gray-mid); }
+
+.refresh-indicator {
+  display:flex; align-items:center; gap:6px;
+  font-size:9px; letter-spacing:0.1em; color:var(--gray-mid);
+}
+.refresh-dot { width:7px; height:7px; border-radius:50%; background:var(--available); animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.topbar-btn {
+  font-size:10px; letter-spacing:0.12em;
+  padding:6px 14px; border-radius:4px;
+  background:rgba(255,255,255,0.05);
+  border:1px solid var(--border);
+  color:var(--gray-light);
+  transition:all 0.2s;
+}
+.topbar-btn:hover { background:rgba(201,169,110,0.1); color:var(--gold); }
+
+/* ── Stats bar ── */
+#statsbar {
+  background:rgba(15,15,15,0.95);
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:center;
+  padding:8px 20px; gap:24px;
+  font-size:11px;
+  flex-wrap:wrap;
+}
+.stat-item { display:flex; align-items:center; gap:8px; }
+.stat-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.stat-label { color:var(--gray-mid); letter-spacing:0.08em; }
+.stat-val { font-weight:700; font-size:14px; color:var(--white); }
+.stat-pct { font-size:9px; color:var(--gray-mid); }
+.stat-sep { width:1px; height:20px; background:var(--border); }
+
+/* ── Filter bar ── */
+#filterbar {
+  background:rgba(10,10,10,0.9);
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:center;
+  padding:6px 20px; gap:12px;
+  flex-wrap:wrap;
+}
+.filter-label { font-size:9px; letter-spacing:0.15em; color:var(--gold); font-weight:600; }
+.filter-chip {
+  font-size:9px; letter-spacing:0.1em;
+  padding:4px 12px; border-radius:20px;
+  border:1px solid var(--border);
+  color:var(--gray-light);
+  background:transparent;
+  transition:all 0.2s;
+}
+.filter-chip:hover { border-color:var(--gold); color:var(--gold); }
+.filter-chip.active { background:var(--gold); color:var(--black); border-color:var(--gold); font-weight:600; }
+.filter-chip.av  { border-color:var(--available); }
+.filter-chip.av.active { background:var(--available); color:#fff; }
+.filter-chip.so  { border-color:var(--sold); }
+.filter-chip.so.active { background:var(--sold); color:#fff; }
+.filter-chip.ho  { border-color:var(--hold); }
+.filter-chip.ho.active { background:var(--hold); color:#000; }
+.filter-chip.wl  { border-color:var(--waitlist); }
+.filter-chip.wl.active { background:var(--waitlist); color:#fff; }
+
+.filter-search {
+  margin-left:auto;
+  background:rgba(255,255,255,0.06);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:4px 14px;
+  color:var(--white);
+  font-size:11px;
+  width:160px;
+  outline:none;
+}
+.filter-search::placeholder { color:var(--gray-mid); }
+.filter-search:focus { border-color:var(--gold); }
+
+/* ═══════════════════════════════════════════════════════
+   MAP CONTAINER
+═══════════════════════════════════════════════════════ */
+#map-container {
+  flex:1; overflow:auto;
+  padding:20px;
+  background: radial-gradient(ellipse at 50% 0%, #141008 0%, #0A0A0A 60%);
+  position:relative;
+}
+
+/* ── Plot grid ── */
+#plot-grid {
+  display:flex; flex-direction:column; gap:3px;
+  min-width:fit-content;
+  margin:0 auto;
+}
+.plot-row { display:flex; gap:3px; align-items:stretch; }
+
+.plot-cell {
+  position:relative;
+  min-width:44px; max-width:52px; width:48px;
+  height:40px;
+  border-radius:3px;
+  cursor:pointer;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  transition:all 0.15s;
+  border:1.5px solid transparent;
+  user-select:none;
+  flex-shrink:0;
+}
+.plot-cell .plot-num {
+  font-size:9px; font-weight:700;
+  line-height:1; color:rgba(255,255,255,0.95);
+  text-shadow:0 1px 2px rgba(0,0,0,0.5);
+}
+.plot-cell .plot-sqft {
+  font-size:7px; color:rgba(255,255,255,0.7);
+  line-height:1; margin-top:2px;
+}
+.plot-cell .plot-type-badge {
+  position:absolute; top:2px; right:2px;
+  font-size:6px; font-weight:700; letter-spacing:0.05em;
+  background:rgba(0,0,0,0.4); padding:1px 3px; border-radius:2px;
+  color:rgba(255,255,255,0.8);
+}
+
+/* Status colours */
+.plot-cell.AVAILABLE { background:#1DB954; border-color:rgba(255,255,255,0.15); }
+.plot-cell.SOLD      { background:#C0392B; border-color:rgba(255,255,255,0.15); }
+.plot-cell.HOLD      { background:#F39C12; border-color:rgba(255,255,255,0.15); }
+.plot-cell.WAITLIST  { background:#2980B9; border-color:rgba(255,255,255,0.15); }
+
+.plot-cell:hover {
+  transform:scale(1.12); z-index:10;
+  box-shadow:0 4px 16px rgba(0,0,0,0.5);
+  border-color:var(--white) !important;
+}
+.plot-cell.selected { border-color:var(--gold) !important; box-shadow:0 0 0 2px var(--gold); }
+.plot-cell.dimmed { opacity:0.25; }
+
+/* Villa marker */
+.plot-cell.villa-type { border-style:dashed; }
+
+/* Road dividers */
+.road-gap { height:18px; display:flex; align-items:center; padding:0 4px; }
+.road-label {
+  font-size:7px; letter-spacing:0.15em; color:var(--gold);
+  font-weight:600; white-space:nowrap;
+}
+
+/* ── Map legend ── */
+#map-legend {
+  position:sticky; bottom:0; left:0;
+  background:rgba(10,10,10,0.92);
+  border-top:1px solid var(--border);
+  padding:8px 20px;
+  display:flex; align-items:center; gap:20px;
+  flex-wrap:wrap;
+  backdrop-filter:blur(8px);
+}
+.legend-item { display:flex; align-items:center; gap:6px; font-size:9px; color:var(--gray-light); letter-spacing:0.1em; }
+.legend-swatch { width:14px; height:14px; border-radius:2px; }
+.legend-sep { flex:1; }
+.legend-note { font-size:8px; color:var(--gray-mid); font-style:italic; }
+
+/* ═══════════════════════════════════════════════════════
+   POPUP / DETAIL PANEL
+═══════════════════════════════════════════════════════ */
+#detail-overlay {
+  position:fixed; inset:0; z-index:500;
+  background:rgba(0,0,0,0.6);
+  display:none; align-items:center; justify-content:center;
+  backdrop-filter:blur(4px);
+  padding:20px;
+}
+#detail-overlay.open { display:flex; }
+
+#detail-panel {
+  background: linear-gradient(160deg, #141008, #0A0A0A);
+  border:1px solid var(--border);
+  border-radius:12px;
+  width:min(460px,95vw);
+  max-height:90vh;
+  overflow-y:auto;
+  box-shadow:var(--shadow);
+  position:relative;
+}
+
+.panel-header {
+  padding:20px 24px 16px;
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:flex-start; gap:16px;
+}
+.panel-plot-num {
+  font-family:var(--font-display);
+  font-size:36px; font-weight:600;
+  color:var(--gold); line-height:1;
+}
+.panel-plot-sub { font-size:9px; letter-spacing:0.2em; color:var(--gray-mid); margin-top:2px; }
+.panel-status-badge {
+  margin-left:auto;
+  padding:6px 16px; border-radius:20px;
+  font-size:10px; font-weight:700; letter-spacing:0.15em;
+}
+.panel-status-badge.AVAILABLE { background:var(--available); color:#fff; }
+.panel-status-badge.SOLD      { background:var(--sold); color:#fff; }
+.panel-status-badge.HOLD      { background:var(--hold); color:#000; }
+.panel-status-badge.WAITLIST  { background:var(--waitlist); color:#fff; }
+
+.panel-close {
+  position:absolute; top:14px; right:16px;
+  font-size:20px; color:var(--gray-mid);
+  width:30px; height:30px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,0.06);
+  transition:all 0.2s;
+}
+.panel-close:hover { background:rgba(255,255,255,0.12); color:var(--white); }
+
+.panel-body { padding:20px 24px; display:flex; flex-direction:column; gap:16px; }
+
+.info-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.info-item { }
+.info-lbl { font-size:8px; letter-spacing:0.18em; color:var(--gold); font-weight:600; margin-bottom:3px; }
+.info-val { font-size:13px; color:var(--white); font-family:var(--font-display); }
+.info-val.dim { font-size:11px; color:var(--gray-light); }
+
+.panel-divider { height:1px; background:var(--border); }
+
+.customer-block {
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:14px 16px;
+}
+.customer-block .cb-label {
+  font-size:8px; letter-spacing:0.18em; color:var(--gold); font-weight:600; margin-bottom:10px;
+}
+.customer-block .cb-name { font-size:16px; font-family:var(--font-display); color:var(--white); }
+.customer-block .cb-phone { font-size:11px; color:var(--gray-mid); margin-top:2px; }
+.customer-block .cb-meta { font-size:10px; color:var(--gray-mid); margin-top:6px; }
+
+.wl-list { display:flex; flex-direction:column; gap:8px; }
+.wl-entry {
+  display:flex; align-items:center; gap:12px;
+  background:rgba(41,128,185,0.1);
+  border:1px solid rgba(41,128,185,0.3);
+  border-radius:6px; padding:8px 12px;
+}
+.wl-num { font-size:11px; font-weight:700; color:var(--waitlist); width:20px; }
+.wl-name { font-size:12px; color:var(--white); flex:1; }
+.wl-phone { font-size:10px; color:var(--gray-mid); }
+.wl-remove {
+  font-size:10px; color:var(--sold);
+  padding:2px 6px; border-radius:3px;
+  background:rgba(192,57,43,0.1);
+  border:1px solid rgba(192,57,43,0.3);
+}
+
+/* ── Action buttons ── */
+.action-row { display:flex; gap:10px; flex-wrap:wrap; }
+.action-btn {
+  flex:1; min-width:100px;
+  padding:11px 14px;
+  border-radius:6px;
+  font-size:10px; font-weight:600; letter-spacing:0.12em;
+  transition:all 0.2s;
+  border:1px solid transparent;
+}
+.action-btn.available { background:var(--available); color:#fff; }
+.action-btn.available:hover { background:#1a9e4a; }
+.action-btn.sold { background:var(--sold); color:#fff; }
+.action-btn.sold:hover { background:#a93226; }
+.action-btn.hold { background:var(--hold); color:#000; }
+.action-btn.hold:hover { background:#d68910; }
+.action-btn.waitlist { background:var(--waitlist); color:#fff; }
+.action-btn.waitlist:hover { background:#2471a3; }
+.action-btn.secondary {
+  background:rgba(255,255,255,0.06);
+  border-color:var(--border); color:var(--gray-light);
+}
+.action-btn.secondary:hover { border-color:var(--gold); color:var(--gold); }
+.action-btn.gold-primary {
+  background:var(--gold); color:var(--black); font-weight:700;
+}
+.action-btn.gold-primary:hover { background:var(--gold-light); }
+
+/* ── Form fields in panel ── */
+.panel-form { display:flex; flex-direction:column; gap:10px; }
+.pf-label { font-size:8px; letter-spacing:0.18em; color:var(--gold); font-weight:600; margin-bottom:3px; }
+.pf-input {
+  width:100%; padding:9px 12px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid var(--border);
+  border-radius:5px;
+  color:var(--white); font-size:12px;
+  outline:none; transition:border 0.2s;
+}
+.pf-input:focus { border-color:var(--gold); }
+.pf-input::placeholder { color:var(--gray-mid); }
+.pf-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.pf-select {
+  width:100%; padding:9px 12px;
+  background:#1a1a1a;
+  border:1px solid var(--border);
+  border-radius:5px;
+  color:var(--white); font-size:12px;
+  outline:none;
+}
+.pf-select:focus { border-color:var(--gold); }
+.pf-select option { background:#1a1a1a; }
+
+/* ── Notes area ── */
+.panel-notes { font-size:11px; color:var(--gray-mid); font-style:italic; padding:8px; background:rgba(255,255,255,0.03); border-radius:4px; }
+
+/* ── Toast ── */
+#toast {
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+  background:var(--black);
+  border:1px solid var(--gold);
+  border-radius:8px;
+  padding:12px 24px;
+  font-size:12px; letter-spacing:0.1em;
+  color:var(--gold);
+  z-index:9999;
+  opacity:0; transition:opacity 0.3s;
+  pointer-events:none;
+  box-shadow:var(--shadow);
+  white-space:nowrap;
+}
+#toast.show { opacity:1; }
+
+/* ═══════════════════════════════════════════════════════
+   BIG SCREEN MODE
+═══════════════════════════════════════════════════════ */
+body.bigscreen-mode #topbar,
+body.bigscreen-mode #filterbar { display:none; }
+body.bigscreen-mode #statsbar { padding:14px 32px; gap:40px; border-bottom:2px solid var(--border); }
+body.bigscreen-mode .stat-val { font-size:22px; }
+body.bigscreen-mode .stat-label { font-size:13px; }
+body.bigscreen-mode #map-container { padding:32px; }
+body.bigscreen-mode .plot-cell {
+  width:56px; height:48px; min-width:56px; max-width:56px;
+  border-radius:4px; cursor:default;
+}
+body.bigscreen-mode .plot-cell .plot-num { font-size:11px; }
+body.bigscreen-mode .plot-cell .plot-sqft { display:none; }
+body.bigscreen-mode .plot-cell:hover { transform:none; }
+body.bigscreen-mode #plot-grid { gap:4px; }
+body.bigscreen-mode .plot-row { gap:4px; }
+body.bigscreen-mode #map-legend { padding:16px 32px; gap:32px; }
+body.bigscreen-mode .legend-item { font-size:12px; gap:10px; }
+body.bigscreen-mode .legend-swatch { width:18px; height:18px; }
+
+/* Bigscreen branding overlay */
+#bigscreen-brand {
+  display:none;
+  padding:12px 32px 0;
+  align-items:center; gap:16px;
+}
+body.bigscreen-mode #bigscreen-brand { display:flex; }
+.bs-logo { font-family:var(--font-script); font-size:38px; color:var(--white); }
+.bs-sub { font-family:var(--font-display); font-size:11px; letter-spacing:0.35em; color:var(--gold); }
+.bs-date { margin-left:auto; font-size:11px; color:var(--gray-mid); letter-spacing:0.1em; }
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════ */
+@media (max-width:768px) {
+  .plot-cell { width:36px; min-width:36px; max-width:36px; height:30px; }
+  .plot-cell .plot-num { font-size:7px; }
+  .plot-cell .plot-sqft { display:none; }
+  #statsbar { gap:12px; padding:6px 12px; font-size:10px; }
+  .stat-val { font-size:12px; }
+  #filterbar { gap:8px; padding:5px 12px; }
+  #topbar { padding:0 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ LOGIN ═══════════ -->
+<div id="login-screen">
+  <div class="login-logo">
+    <div class="script">Avillion</div>
+    <div class="sub">RESIDENCES — AT BIDADI</div>
+    <div class="tagline">PLOT MANAGEMENT SYSTEM</div>
+  </div>
+  <div class="login-divider"></div>
+  <div class="login-card">
+    <h2>ENTER ACCESS PIN</h2>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div class="pin-keypad" id="pin-keypad">
+      <button class="pin-btn" onclick="pinPress('1')">1</button>
+      <button class="pin-btn" onclick="pinPress('2')">2</button>
+      <button class="pin-btn" onclick="pinPress('3')">3</button>
+      <button class="pin-btn" onclick="pinPress('4')">4</button>
+      <button class="pin-btn" onclick="pinPress('5')">5</button>
+      <button class="pin-btn" onclick="pinPress('6')">6</button>
+      <button class="pin-btn" onclick="pinPress('7')">7</button>
+      <button class="pin-btn" onclick="pinPress('8')">8</button>
+      <button class="pin-btn" onclick="pinPress('9')">9</button>
+      <button class="pin-btn wide" onclick="pinClear()">CLEAR</button>
+      <button class="pin-btn" onclick="pinPress('0')">0</button>
+    </div>
+    <div class="pin-error" id="pin-error"></div>
+    <div class="role-pills">
+      <span class="role-pill">HEAD: 1234</span>
+      <span class="role-pill">SALES: 5678</span>
+      <span class="role-pill">SCREEN: 0000</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ MAIN APP ═══════════ -->
+<div id="app">
+  <!-- Bigscreen brand bar -->
+  <div id="bigscreen-brand">
+    <div>
+      <div class="bs-logo">Avillion</div>
+      <div class="bs-sub">RESIDENCES — BIDADI, BANGALORE</div>
+    </div>
+    <div class="bs-date" id="bs-date"></div>
+  </div>
+
+  <!-- Top bar -->
+  <div id="topbar">
+    <div>
+      <span class="topbar-logo">Avillion</span>
+      <span class="topbar-sub">RESIDENCES</span>
+    </div>
+    <div class="topbar-sep"></div>
+    <div class="refresh-indicator">
+      <div class="refresh-dot"></div>
+      <span id="last-sync">LIVE</span>
+    </div>
+    <div class="role-badge" id="role-badge">HEAD</div>
+    <button class="topbar-btn" onclick="logout()">LOGOUT</button>
+  </div>
+
+  <!-- Stats bar -->
+  <div id="statsbar">
+    <div class="stat-item">
+      <div class="stat-dot" style="background:var(--available)"></div>
+      <span class="stat-label">AVAILABLE</span>
+      <span class="stat-val" id="stat-av">—</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-item">
+      <div class="stat-dot" style="background:var(--sold)"></div>
+      <span class="stat-label">SOLD</span>
+      <span class="stat-val" id="stat-so">—</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-item">
+      <div class="stat-dot" style="background:var(--hold)"></div>
+      <span class="stat-label">HOLD</span>
+      <span class="stat-val" id="stat-ho">—</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-item">
+      <div class="stat-dot" style="background:var(--waitlist)"></div>
+      <span class="stat-label">WAITLIST</span>
+      <span class="stat-val" id="stat-wl">—</span>
+    </div>
+    <div class="stat-sep"></div>
+    <div class="stat-item">
+      <span class="stat-label">TOTAL</span>
+      <span class="stat-val" id="stat-total">504</span>
+    </div>
+  </div>
+
+  <!-- Filter bar (hidden in bigscreen) -->
+  <div id="filterbar">
+    <span class="filter-label">FILTER</span>
+    <button class="filter-chip active" id="fc-all" onclick="setFilter('ALL')">ALL</button>
+    <button class="filter-chip av" id="fc-av" onclick="setFilter('AVAILABLE')">AVAILABLE</button>
+    <button class="filter-chip so" id="fc-so" onclick="setFilter('SOLD')">SOLD</button>
+    <button class="filter-chip ho" id="fc-ho" onclick="setFilter('HOLD')">HOLD</button>
+    <button class="filter-chip wl" id="fc-wl" onclick="setFilter('WAITLIST')">WAITLIST</button>
+    <button class="filter-chip" id="fc-villa" onclick="setFilter('VILLA')">VILLA</button>
+    <button class="filter-chip" id="fc-plot" onclick="setFilter('PLOT')">PLOT ONLY</button>
+    <input class="filter-search" id="filter-search" placeholder="Search plot / name..." oninput="handleSearch(this.value)"/>
+  </div>
+
+  <!-- Map container -->
+  <div id="map-container">
+    <div id="plot-grid"></div>
+  </div>
+
+  <!-- Legend -->
+  <div id="map-legend">
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--available)"></div>AVAILABLE</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--sold)"></div>SOLD</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--hold)"></div>HOLD</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--waitlist)"></div>WAITLIST</div>
+    <div class="legend-item"><div class="legend-swatch" style="border:2px dashed #aaa; background:transparent"></div>VILLA TYPE</div>
+    <div class="legend-sep"></div>
+    <div class="legend-note" id="legend-count">Showing all 504 plots</div>
+  </div>
+</div>
+
+<!-- ═══════════ DETAIL PANEL ═══════════ -->
+<div id="detail-overlay" onclick="closePanel(event)">
+  <div id="detail-panel">
+    <button class="panel-close" onclick="closeDetailPanel()">✕</button>
+    <div id="panel-content"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════ -->
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────
+const CONFIG = {
+  PINS: { HEAD:"4994", SALES:"4995", BIGSCREEN:"4996" },
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycby7ZmCfW47OtCtECzyRs0tT5UR4u5P5_BTaPqB03-PjTWS86-q3ShwYRqm0FRKdrjpkUw/exec",
+  REFRESH_MS: 10000,
+  PLOTS_PER_ROW: 20,
+  USE_LOCAL_SEED: false,   // set false once Apps Script is deployed
+};
+
+// ── SEED DATA (pre-loaded, replaced by live API) ─────────────────
+const SEED = {"1": {"id": 1, "type": "PLOT", "dim": "ODD", "sqft": 3659, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "2": {"id": 2, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "3": {"id": 3, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "4": {"id": 4, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "5": {"id": 5, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "6": {"id": 6, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "7": {"id": 7, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "8": {"id": 8, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "9": {"id": 9, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "10": {"id": 10, "type": "PLOT", "dim": "ODD", "sqft": 3064, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "11": {"id": 11, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "12": {"id": 12, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "13": {"id": 13, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "14": {"id": 14, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "15": {"id": 15, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "16": {"id": 16, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "17": {"id": 17, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "18": {"id": 18, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "19": {"id": 19, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "20": {"id": 20, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "21": {"id": 21, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "22": {"id": 22, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "23": {"id": 23, "type": "PLOT", "dim": "ODD", "sqft": 5058, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "24": {"id": 24, "type": "PLOT", "dim": "ODD", "sqft": 2749, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "25": {"id": 25, "type": "PLOT", "dim": "ODD", "sqft": 3198, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "26": {"id": 26, "type": "PLOT", "dim": "ODD", "sqft": 4173, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "27": {"id": 27, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "28": {"id": 28, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "29": {"id": 29, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "30": {"id": 30, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "31": {"id": 31, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "32": {"id": 32, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "33": {"id": 33, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "34": {"id": 34, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "35": {"id": 35, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "36": {"id": 36, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "37": {"id": 37, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "38": {"id": 38, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "39": {"id": 39, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "40": {"id": 40, "type": "PLOT", "dim": "ODD", "sqft": 3442, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "41": {"id": 41, "type": "PLOT", "dim": "ODD", "sqft": 3215, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "42": {"id": 42, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "43": {"id": 43, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "44": {"id": 44, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "45": {"id": 45, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "46": {"id": 46, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "47": {"id": 47, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "48": {"id": 48, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "49": {"id": 49, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "50": {"id": 50, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "51": {"id": 51, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "52": {"id": 52, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "53": {"id": 53, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "54": {"id": 54, "type": "PLOT", "dim": "ODD", "sqft": 3350, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "55": {"id": 55, "type": "PLOT", "dim": "ODD", "sqft": 3876, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "56": {"id": 56, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "57": {"id": 57, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "58": {"id": 58, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "59": {"id": 59, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "60": {"id": 60, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "61": {"id": 61, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "62": {"id": 62, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "63": {"id": 63, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "64": {"id": 64, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "65": {"id": 65, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "66": {"id": 66, "type": "PLOT", "dim": "ODD", "sqft": 3245, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "67": {"id": 67, "type": "PLOT", "dim": "ODD", "sqft": 3210, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "68": {"id": 68, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "PAVAN A SHANDILYA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "69": {"id": 69, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "DINESHRAJ SOHANRAJ HUF", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "70": {"id": 70, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "DINESHRAJ SOHANRAJ HUF", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "71": {"id": 71, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "PUSHPRAJ SOHANRAJ BOHRA HUF", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "72": {"id": 72, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "PUSHPRAJ SOHANRAJ BOHRA HUF", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "73": {"id": 73, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "PUSHPRAJ SOHANRAJ BOHRA HUF", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "74": {"id": 74, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "VENKATESH (VILLA SOLD)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "75": {"id": 75, "type": "PLOT", "dim": "ODD", "sqft": 3073, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "76": {"id": 76, "type": "PLOT", "dim": "ODD", "sqft": 2088, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "77": {"id": 77, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "SOLD", "customer": "VENKATESH (VILLA SOLD)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "78": {"id": 78, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "SOLD", "customer": "VENKATESH (VILLA SOLD)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "79": {"id": 79, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "SOLD", "customer": "VENKATESH (VILLA SOLD)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "80": {"id": 80, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "81": {"id": 81, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "SOLD", "customer": "VENKATESH (VILLA SOLD)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "82": {"id": 82, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "SOLD", "customer": "VENKATESH (VILLA SOLD)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "83": {"id": 83, "type": "PLOT", "dim": "ODD", "sqft": 3356, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "84": {"id": 84, "type": "PLOT", "dim": "ODD", "sqft": 3944, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "85": {"id": 85, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "86": {"id": 86, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "87": {"id": 87, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "88": {"id": 88, "type": "PLOT", "dim": "ODD", "sqft": 3835, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "89": {"id": 89, "type": "PLOT", "dim": "ODD", "sqft": 3546, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "90": {"id": 90, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "91": {"id": 91, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "92": {"id": 92, "type": "PLOT", "dim": "ODD", "sqft": 3330, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "93": {"id": 93, "type": "PLOT", "dim": "ODD", "sqft": 4131, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "94": {"id": 94, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "95": {"id": 95, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "96": {"id": 96, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "97": {"id": 97, "type": "PLOT", "dim": "ODD", "sqft": 3481, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "98": {"id": 98, "type": "PLOT", "dim": "ODD", "sqft": 2953, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "99": {"id": 99, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "100": {"id": 100, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "101": {"id": 101, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "102": {"id": 102, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "103": {"id": 103, "type": "PLOT", "dim": "ODD", "sqft": 4585, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "104": {"id": 104, "type": "PLOT", "dim": "ODD", "sqft": 3491, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "105": {"id": 105, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "106": {"id": 106, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "107": {"id": 107, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "108": {"id": 108, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "109": {"id": 109, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "110": {"id": 110, "type": "PLOT", "dim": "60 X 40", "sqft": 2400, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "111": {"id": 111, "type": "PLOT", "dim": "ODD", "sqft": 2877, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "112": {"id": 112, "type": "PLOT", "dim": "ODD", "sqft": 2768, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "113": {"id": 113, "type": "PLOT", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "114": {"id": 114, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "115": {"id": 115, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "116": {"id": 116, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "117": {"id": 117, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "118": {"id": 118, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "119": {"id": 119, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "120": {"id": 120, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "121": {"id": 121, "type": "VILLA", "dim": "ODD", "sqft": 2984, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "122": {"id": 122, "type": "VILLA", "dim": "ODD", "sqft": 3692, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "123": {"id": 123, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "124": {"id": 124, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "125": {"id": 125, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "126": {"id": 126, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "127": {"id": 127, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "128": {"id": 128, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "129": {"id": 129, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "130": {"id": 130, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "131": {"id": 131, "type": "VILLA", "dim": "ODD", "sqft": 3312, "facing": "EAST", "status": "SOLD", "customer": "PRITI GANATRA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "132": {"id": 132, "type": "VILLA", "dim": "ODD", "sqft": 2964, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "133": {"id": 133, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "134": {"id": 134, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "135": {"id": 135, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "136": {"id": 136, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "137": {"id": 137, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "138": {"id": 138, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "139": {"id": 139, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "140": {"id": 140, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "141": {"id": 141, "type": "VILLA", "dim": "ODD", "sqft": 3658, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "142": {"id": 142, "type": "VILLA", "dim": "ODD", "sqft": 3205, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "143": {"id": 143, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "144": {"id": 144, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "KARTHIK", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "145": {"id": 145, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "G KIRAN KUMAR (sudarshan's Friends)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "146": {"id": 146, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "SUDHARSAN J P", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "147": {"id": 147, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "JANANI P (sudarshan's Friends)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "148": {"id": 148, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "149": {"id": 149, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "Chandramouli", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "150": {"id": 150, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "ASHOK TIMBER TRADING CO(MADHURI K PATEL)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "151": {"id": 151, "type": "VILLA", "dim": "ODD", "sqft": 2218, "facing": "EAST", "status": "SOLD", "customer": "MADHURI WADIA(Purvankara construction market head)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "152": {"id": 152, "type": "VILLA", "dim": "ODD", "sqft": 2219, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "153": {"id": 153, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "154": {"id": 154, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "155": {"id": 155, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "156": {"id": 156, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "157": {"id": 157, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "158": {"id": 158, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "159": {"id": 159, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "160": {"id": 160, "type": "VILLA", "dim": "ODD", "sqft": 3757, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "161": {"id": 161, "type": "VILLA", "dim": "ODD", "sqft": 4014, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "162": {"id": 162, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "163": {"id": 163, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "164": {"id": 164, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "165": {"id": 165, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "166": {"id": 166, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "167": {"id": 167, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "168": {"id": 168, "type": "VILLA", "dim": "ODD", "sqft": 2145, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "169": {"id": 169, "type": "VILLA", "dim": "ODD", "sqft": 2232, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "170": {"id": 170, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "171": {"id": 171, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "172": {"id": 172, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "173": {"id": 173, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "174": {"id": 174, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "175": {"id": 175, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "176": {"id": 176, "type": "VILLA", "dim": "ODD", "sqft": 3071, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "177": {"id": 177, "type": "VILLA", "dim": "ODD", "sqft": 3678, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "178": {"id": 178, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "179": {"id": 179, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "180": {"id": 180, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "181": {"id": 181, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "182": {"id": 182, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "183": {"id": 183, "type": "VILLA", "dim": "ODD", "sqft": 2708, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "184": {"id": 184, "type": "VILLA", "dim": "ODD", "sqft": 2796, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "185": {"id": 185, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "186": {"id": 186, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "187": {"id": 187, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "188": {"id": 188, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "189": {"id": 189, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "190": {"id": 190, "type": "VILLA", "dim": "ODD", "sqft": 3855, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "191": {"id": 191, "type": "VILLA", "dim": "ODD", "sqft": 3399, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "192": {"id": 192, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "SOLD", "customer": "VIDYA PRAFULCHANDRA MASTAKAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "193": {"id": 193, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "194": {"id": 194, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "195": {"id": 195, "type": "VILLA", "dim": "ODD", "sqft": 2895, "facing": "EAST", "status": "SOLD", "customer": "MINAL KEJRIWAL/VIKASH KEJRIWAL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "196": {"id": 196, "type": "VILLA", "dim": "ODD", "sqft": 2954, "facing": "WEST", "status": "SOLD", "customer": "NISHITHA KEJRIWAL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "197": {"id": 197, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "198": {"id": 198, "type": "VILLA", "dim": "60 X 35", "sqft": 2100, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "199": {"id": 199, "type": "VILLA", "dim": "ODD", "sqft": 3590, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "200": {"id": 200, "type": "VILLA", "dim": "ODD", "sqft": 4804, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "201": {"id": 201, "type": "VILLA", "dim": "ODD", "sqft": 8859, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "202": {"id": 202, "type": "PLOT", "dim": "ODD", "sqft": 5063, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "203": {"id": 203, "type": "PLOT", "dim": "ODD", "sqft": 4036, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "204": {"id": 204, "type": "PLOT", "dim": "ODD", "sqft": 3773, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "205": {"id": 205, "type": "PLOT", "dim": "ODD", "sqft": 3085, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "206": {"id": 206, "type": "PLOT", "dim": "ODD", "sqft": 2882, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "207": {"id": 207, "type": "PLOT", "dim": "ODD", "sqft": 2680, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "208": {"id": 208, "type": "PLOT", "dim": "ODD", "sqft": 2467, "facing": "EAST", "status": "SOLD", "customer": "REKHA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "209": {"id": 209, "type": "PLOT", "dim": "ODD", "sqft": 2269, "facing": "EAST", "status": "SOLD", "customer": "REKHA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "210": {"id": 210, "type": "PLOT", "dim": "ODD", "sqft": 2031, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "211": {"id": 211, "type": "PLOT", "dim": "ODD", "sqft": 2025, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "212": {"id": 212, "type": "PLOT", "dim": "ODD", "sqft": 2254, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "213": {"id": 213, "type": "PLOT", "dim": "ODD", "sqft": 2766, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "214": {"id": 214, "type": "PLOT", "dim": "ODD", "sqft": 3278, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "215": {"id": 215, "type": "PLOT", "dim": "ODD", "sqft": 3684, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "216": {"id": 216, "type": "PLOT", "dim": "ODD", "sqft": 3539, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "217": {"id": 217, "type": "PLOT", "dim": "ODD", "sqft": 3314, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "218": {"id": 218, "type": "PLOT", "dim": "ODD", "sqft": 3089, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "219": {"id": 219, "type": "PLOT", "dim": "ODD", "sqft": 3281, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "220": {"id": 220, "type": "PLOT", "dim": "ODD", "sqft": 4360, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "221": {"id": 221, "type": "VILLA", "dim": "ODD", "sqft": 3292, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "222": {"id": 222, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "223": {"id": 223, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "224": {"id": 224, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "225": {"id": 225, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "226": {"id": 226, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "227": {"id": 227, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "228": {"id": 228, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "229": {"id": 229, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "230": {"id": 230, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "231": {"id": 231, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "232": {"id": 232, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "233": {"id": 233, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "234": {"id": 234, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "235": {"id": 235, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "236": {"id": 236, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "237": {"id": 237, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "238": {"id": 238, "type": "VILLA", "dim": "ODD", "sqft": 3821, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "239": {"id": 239, "type": "VILLA", "dim": "ODD", "sqft": 4685, "facing": "NORTH-EAST", "status": "SOLD", "customer": "VIJAY NARASIMHA KONNUR / ANITHA RAESH KASHI", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "240": {"id": 240, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "SOLD", "customer": "VIJAY NARASIMHA KONNUR / ANITHA RAESH KASHI", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "241": {"id": 241, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "242": {"id": 242, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "243": {"id": 243, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "244": {"id": 244, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "SOLD", "customer": "Padam Modi", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "245": {"id": 245, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "SOLD", "customer": "SUDHA SRAVANT", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "246": {"id": 246, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "247": {"id": 247, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "248": {"id": 248, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "249": {"id": 249, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "250": {"id": 250, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "251": {"id": 251, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "SOLD", "customer": "DAYANANDA NANJUNADAPPA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "252": {"id": 252, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "253": {"id": 253, "type": "VILLA", "dim": "65 X 40", "sqft": 2600, "facing": "EAST", "status": "SOLD", "customer": "VIJAY P NAYAK", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "254": {"id": 254, "type": "VILLA", "dim": "ODD", "sqft": 4827, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "255": {"id": 255, "type": "VILLA", "dim": "ODD", "sqft": 2684, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "256": {"id": 256, "type": "VILLA", "dim": "ODD", "sqft": 2332, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "257": {"id": 257, "type": "VILLA", "dim": "ODD", "sqft": 2968, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "258": {"id": 258, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "259": {"id": 259, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "260": {"id": 260, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "261": {"id": 261, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "262": {"id": 262, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "263": {"id": 263, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "264": {"id": 264, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "265": {"id": 265, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "266": {"id": 266, "type": "VILLA", "dim": "85 X 40", "sqft": 3400, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "267": {"id": 267, "type": "VILLA", "dim": "ODD", "sqft": 5000, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "268": {"id": 268, "type": "PLOT", "dim": "ODD", "sqft": 5571, "facing": "NORTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "269": {"id": 269, "type": "PLOT", "dim": "ODD", "sqft": 3129, "facing": "EAST", "status": "SOLD", "customer": "UMESH MALLAPPA AGALGAVE", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "270": {"id": 270, "type": "PLOT", "dim": "ODD", "sqft": 3300, "facing": "EAST", "status": "SOLD", "customer": "PREMA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "271": {"id": 271, "type": "PLOT", "dim": "ODD", "sqft": 3756, "facing": "EAST", "status": "SOLD", "customer": "R.P.METAL SECTIONS PRIVATE LIMITED", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "272": {"id": 272, "type": "PLOT", "dim": "ODD", "sqft": 4416, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "273": {"id": 273, "type": "PLOT", "dim": "ODD", "sqft": 6341, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "274": {"id": 274, "type": "PLOT", "dim": "ODD", "sqft": 7128, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "275": {"id": 275, "type": "PLOT", "dim": "ODD", "sqft": 3768, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "276": {"id": 276, "type": "PLOT", "dim": "ODD", "sqft": 4708, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "277": {"id": 277, "type": "PLOT", "dim": "ODD", "sqft": 5933, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "278": {"id": 278, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "R.P.METAL SECTIONS PRIVATE LIMITED", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "279": {"id": 279, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "R.P.METAL SECTIONS PRIVATE LIMITED", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "280": {"id": 280, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "INDRANIL MUKHERJEE/SASWATI MUKHERJEE", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "281": {"id": 281, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "282": {"id": 282, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "283": {"id": 283, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "284": {"id": 284, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "285": {"id": 285, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "286": {"id": 286, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "SOLD", "customer": "Mahaveer Luniya", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "287": {"id": 287, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "288": {"id": 288, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "289": {"id": 289, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "290": {"id": 290, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "291": {"id": 291, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "292": {"id": 292, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "293": {"id": 293, "type": "VILLA", "dim": "ODD", "sqft": 2783, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "294": {"id": 294, "type": "VILLA", "dim": "ODD", "sqft": 4556, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "295": {"id": 295, "type": "VILLA", "dim": "ODD", "sqft": 4875, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "296": {"id": 296, "type": "VILLA", "dim": "ODD", "sqft": 4385, "facing": "NORTH-EAST", "status": "SOLD", "customer": "RAMNARAYAN SWARNA BANDI", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "297": {"id": 297, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "298": {"id": 298, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "299": {"id": 299, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "300": {"id": 300, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "301": {"id": 301, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "302": {"id": 302, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "303": {"id": 303, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "304": {"id": 304, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "ASHA Mardiya", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "305": {"id": 305, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "Manju Nahar", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "306": {"id": 306, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "Hitesh Luniya", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "307": {"id": 307, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "Kajol Luniya", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "308": {"id": 308, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "309": {"id": 309, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "KAPIL VASTUPAL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "310": {"id": 310, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "SUVIDHA HARSHAL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "311": {"id": 311, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-EAST", "status": "SOLD", "customer": "Satyandra (Priya Ma'am reference)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "312": {"id": 312, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-WEST", "status": "SOLD", "customer": "Vishal Sir (F141)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "313": {"id": 313, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "314": {"id": 314, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "315": {"id": 315, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "316": {"id": 316, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "317": {"id": 317, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "318": {"id": 318, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "319": {"id": 319, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "320": {"id": 320, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "321": {"id": 321, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "322": {"id": 322, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "323": {"id": 323, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "324": {"id": 324, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "325": {"id": 325, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "326": {"id": 326, "type": "VILLA", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "327": {"id": 327, "type": "VILLA", "dim": "ODD", "sqft": 2737, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "328": {"id": 328, "type": "PLOT", "dim": "ODD", "sqft": 4683, "facing": "NORTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "329": {"id": 329, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "330": {"id": 330, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "331": {"id": 331, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "VIJAY KUMAR SULTANIA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "332": {"id": 332, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "SWETA SULTANIA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "333": {"id": 333, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "334": {"id": 334, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "335": {"id": 335, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "336": {"id": 336, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "337": {"id": 337, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "338": {"id": 338, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "339": {"id": 339, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "340": {"id": 340, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "341": {"id": 341, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "342": {"id": 342, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-EAST", "status": "SOLD", "customer": "UMESH MALLAPPA AGALGAVE", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "343": {"id": 343, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "344": {"id": 344, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "345": {"id": 345, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "346": {"id": 346, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "347": {"id": 347, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "348": {"id": 348, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "349": {"id": 349, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "350": {"id": 350, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "351": {"id": 351, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "352": {"id": 352, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "353": {"id": 353, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "354": {"id": 354, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "355": {"id": 355, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "356": {"id": 356, "type": "PLOT", "dim": "ODD", "sqft": 3406, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "357": {"id": 357, "type": "PLOT", "dim": "ODD", "sqft": 3624, "facing": "NORTH-EAST", "status": "SOLD", "customer": "MR RONAK RANDER", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "358": {"id": 358, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "BHARAT KUMAR PATEL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "359": {"id": 359, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "RAJESH PATEL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "360": {"id": 360, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "ASHOK PATEL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "361": {"id": 361, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "362": {"id": 362, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "363": {"id": 363, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "364": {"id": 364, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "SHIV PRAKASH DHOOT", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "365": {"id": 365, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "SHIV PRAKASH DHOOT", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "366": {"id": 366, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "SHIV PRAKASH DHOOT", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "367": {"id": 367, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "SHIV PRAKASH DHOOT", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "368": {"id": 368, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "369": {"id": 369, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "370": {"id": 370, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "371": {"id": 371, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "372": {"id": 372, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "373": {"id": 373, "type": "PLOT", "dim": "ODD", "sqft": 4127, "facing": "WEST", "status": "SOLD", "customer": "RAJU TATTE", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "374": {"id": 374, "type": "PLOT", "dim": "ODD", "sqft": 3146, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "375": {"id": 375, "type": "PLOT", "dim": "ODD", "sqft": 3412, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "376": {"id": 376, "type": "PLOT", "dim": "ODD", "sqft": 2111, "facing": "WEST", "status": "SOLD", "customer": "ROHIT AGARWAL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "377": {"id": 377, "type": "PLOT", "dim": "ODD", "sqft": 1770, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "378": {"id": 378, "type": "PLOT", "dim": "ODD", "sqft": 2044, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "379": {"id": 379, "type": "PLOT", "dim": "ODD", "sqft": 5036, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "380": {"id": 380, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "SOLD", "customer": "DIVYA SHETTY", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "381": {"id": 381, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "382": {"id": 382, "type": "PLOT", "dim": "70 X 40", "sqft": 2800, "facing": "SOUTH-EAST", "status": "SOLD", "customer": "ARUN KUMAR NARAYANASWAMY", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "383": {"id": 383, "type": "PLOT", "dim": "ODD", "sqft": 2031, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "384": {"id": 384, "type": "PLOT", "dim": "ODD", "sqft": 1571, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "385": {"id": 385, "type": "PLOT", "dim": "ODD", "sqft": 2043, "facing": "EAST", "status": "SOLD", "customer": "MANISH PRATAP SINGH", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "386": {"id": 386, "type": "PLOT", "dim": "ODD", "sqft": 2855, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "387": {"id": 387, "type": "PLOT", "dim": "ODD", "sqft": 3603, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "388": {"id": 388, "type": "PLOT", "dim": "ODD", "sqft": 3664, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "389": {"id": 389, "type": "PLOT", "dim": "ODD", "sqft": 1637, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "390": {"id": 390, "type": "PLOT", "dim": "ODD", "sqft": 1792, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "391": {"id": 391, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "SOLD", "customer": "CHETHAN PATEL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "392": {"id": 392, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "SOLD", "customer": "CHETHAN PATEL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "393": {"id": 393, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "SOLD", "customer": "SAGAR C PATEL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "394": {"id": 394, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "SOLD", "customer": "AMIT KUMAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "395": {"id": 395, "type": "PLOT", "dim": "ODD", "sqft": 3378, "facing": "NORTH-WEST", "status": "SOLD", "customer": "ARUNA N (Riya's in-law)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "396": {"id": 396, "type": "PLOT", "dim": "ODD", "sqft": 3042, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "397": {"id": 397, "type": "PLOT", "dim": "ODD", "sqft": 3298, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "398": {"id": 398, "type": "PLOT", "dim": "ODD", "sqft": 2493, "facing": "NORTH-EAST", "status": "SOLD", "customer": "NAGARAJ PANDEY (Riya's in-law)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "399": {"id": 399, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "CHANDRADEVI", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "400": {"id": 400, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "ARATHI KARAN LUNIA", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "401": {"id": 401, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "SWATI AGARWAL", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "402": {"id": 402, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "NITIKA PODDAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "403": {"id": 403, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "404": {"id": 404, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "A GEETHAKRISHNAN", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "405": {"id": 405, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "RAMPARJI", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "406": {"id": 406, "type": "PLOT", "dim": "ODD", "sqft": 3384, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "407": {"id": 407, "type": "PLOT", "dim": "ODD", "sqft": 1437, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "408": {"id": 408, "type": "PLOT", "dim": "ODD", "sqft": 2487, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "409": {"id": 409, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "410": {"id": 410, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "411": {"id": 411, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "412": {"id": 412, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "413": {"id": 413, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "414": {"id": 414, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "415": {"id": 415, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "416": {"id": 416, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "417": {"id": 417, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "418": {"id": 418, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "419": {"id": 419, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "420": {"id": 420, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "421": {"id": 421, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "422": {"id": 422, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "423": {"id": 423, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "424": {"id": 424, "type": "PLOT", "dim": "ODD", "sqft": 2124, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "425": {"id": 425, "type": "PLOT", "dim": "ODD", "sqft": 2061, "facing": "NORTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "426": {"id": 426, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "SACHIN KUMAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "427": {"id": 427, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "ARVIND KUMAR S", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "428": {"id": 428, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "PACIFIC INC", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "429": {"id": 429, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "PACIFIC INC", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "430": {"id": 430, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "ASHOK BALAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "431": {"id": 431, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "ASHOK BALAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "432": {"id": 432, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "KARTIK B N", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "433": {"id": 433, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "KARTIK B N (Friend)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "434": {"id": 434, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "435": {"id": 435, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "436": {"id": 436, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "437": {"id": 437, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "438": {"id": 438, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "439": {"id": 439, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "SHALINI SANATH KUMAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "440": {"id": 440, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "ASHOK BALAR", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "441": {"id": 441, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "EAST", "status": "SOLD", "customer": "PRASENJIT DEB", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "442": {"id": 442, "type": "PLOT", "dim": "60 X 30", "sqft": 1800, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "443": {"id": 443, "type": "PLOT", "dim": "ODD", "sqft": 4521, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "444": {"id": 444, "type": "PLOT", "dim": "ODD", "sqft": 3850, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "445": {"id": 445, "type": "PLOT", "dim": "ODD", "sqft": 2652, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "446": {"id": 446, "type": "PLOT", "dim": "ODD", "sqft": 2425, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "447": {"id": 447, "type": "PLOT", "dim": "ODD", "sqft": 2206, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "448": {"id": 448, "type": "PLOT", "dim": "ODD", "sqft": 1987, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "449": {"id": 449, "type": "PLOT", "dim": "ODD", "sqft": 1768, "facing": "WEST", "status": "SOLD", "customer": "ANANTH UDAY NAG CHALLA(Sridevi)", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "450": {"id": 450, "type": "PLOT", "dim": "ODD", "sqft": 2848, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "451": {"id": 451, "type": "PLOT", "dim": "ODD", "sqft": 4217, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "452": {"id": 452, "type": "PLOT", "dim": "ODD", "sqft": 4065, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "453": {"id": 453, "type": "PLOT", "dim": "ODD", "sqft": 7702, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "454": {"id": 454, "type": "PLOT", "dim": "ODD", "sqft": 6452, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "455": {"id": 455, "type": "PLOT", "dim": "ODD", "sqft": 3285, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "456": {"id": 456, "type": "PLOT", "dim": "ODD", "sqft": 2802, "facing": "NORTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "457": {"id": 457, "type": "PLOT", "dim": "ODD", "sqft": 3789, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "458": {"id": 458, "type": "PLOT", "dim": "ODD", "sqft": 3769, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "459": {"id": 459, "type": "PLOT", "dim": "ODD", "sqft": 3782, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "460": {"id": 460, "type": "PLOT", "dim": "ODD", "sqft": 3788, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "461": {"id": 461, "type": "PLOT", "dim": "ODD", "sqft": 3797, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "462": {"id": 462, "type": "PLOT", "dim": "ODD", "sqft": 4049, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "463": {"id": 463, "type": "PLOT", "dim": "ODD", "sqft": 4959, "facing": "NORTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "464": {"id": 464, "type": "PLOT", "dim": "ODD", "sqft": 3695, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "465": {"id": 465, "type": "PLOT", "dim": "ODD", "sqft": 3144, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "466": {"id": 466, "type": "PLOT", "dim": "ODD", "sqft": 4964, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "467": {"id": 467, "type": "PLOT", "dim": "ODD", "sqft": 4759, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "468": {"id": 468, "type": "PLOT", "dim": "ODD", "sqft": 4002, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "469": {"id": 469, "type": "PLOT", "dim": "ODD", "sqft": 3940, "facing": "NORTH-WEST", "status": "SOLD", "customer": "SAURABH TARACHAND JAIN", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "470": {"id": 470, "type": "PLOT", "dim": "ODD", "sqft": 3184, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "471": {"id": 471, "type": "PLOT", "dim": "ODD", "sqft": 3576, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "472": {"id": 472, "type": "PLOT", "dim": "ODD", "sqft": 3576, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "473": {"id": 473, "type": "PLOT", "dim": "ODD", "sqft": 3576, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "474": {"id": 474, "type": "PLOT", "dim": "ODD", "sqft": 4807, "facing": "NORTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "475": {"id": 475, "type": "PLOT", "dim": "ODD", "sqft": 5600, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "476": {"id": 476, "type": "PLOT", "dim": "ODD", "sqft": 3537, "facing": "WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "477": {"id": 477, "type": "PLOT", "dim": "ODD", "sqft": 3537, "facing": "SOUTH-WEST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "478": {"id": 478, "type": "PLOT", "dim": "ODD", "sqft": 5783, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "479": {"id": 479, "type": "PLOT", "dim": "ODD", "sqft": 5783, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "480": {"id": 480, "type": "PLOT", "dim": "ODD", "sqft": 5795, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "481": {"id": 481, "type": "PLOT", "dim": "ODD", "sqft": 4367, "facing": "NORTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "482": {"id": 482, "type": "PLOT", "dim": "ODD", "sqft": 7203, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "483": {"id": 483, "type": "PLOT", "dim": "ODD", "sqft": 4779, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "484": {"id": 484, "type": "PLOT", "dim": "ODD", "sqft": 3940, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "485": {"id": 485, "type": "PLOT", "dim": "ODD", "sqft": 3937, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "486": {"id": 486, "type": "PLOT", "dim": "ODD", "sqft": 2762, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "487": {"id": 487, "type": "PLOT", "dim": "ODD", "sqft": 5529, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "488": {"id": 488, "type": "PLOT", "dim": "ODD", "sqft": 7371, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "489": {"id": 489, "type": "PLOT", "dim": "ODD", "sqft": 3897, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "490": {"id": 490, "type": "PLOT", "dim": "ODD", "sqft": 3899, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "491": {"id": 491, "type": "PLOT", "dim": "ODD", "sqft": 3900, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "492": {"id": 492, "type": "PLOT", "dim": "ODD", "sqft": 3899, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "493": {"id": 493, "type": "PLOT", "dim": "ODD", "sqft": 3573, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "494": {"id": 494, "type": "PLOT", "dim": "40 X 70", "sqft": 2800, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "495": {"id": 495, "type": "PLOT", "dim": "ODD", "sqft": 2800, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "496": {"id": 496, "type": "PLOT", "dim": "ODD", "sqft": 2800, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "497": {"id": 497, "type": "PLOT", "dim": "ODD", "sqft": 2800, "facing": "NORTH-EAST", "status": "SOLD", "customer": "SAURABH TARACHAND JAIN", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "498": {"id": 498, "type": "PLOT", "dim": "ODD", "sqft": 3041, "facing": "SOUTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "499": {"id": 499, "type": "PLOT", "dim": "ODD", "sqft": 2802, "facing": "EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "500": {"id": 500, "type": "PLOT", "dim": "ODD", "sqft": 3569, "facing": "SOUTH-EAST", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "501": {"id": 501, "type": "PLOT", "dim": "ODD", "sqft": 2897, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "502": {"id": 502, "type": "PLOT", "dim": "ODD", "sqft": 2827, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "503": {"id": 503, "type": "PLOT", "dim": "ODD", "sqft": 3656, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}, "504": {"id": 504, "type": "PLOT", "dim": "ODD", "sqft": 4253, "facing": "NORTH", "status": "AVAILABLE", "customer": "", "phone": "", "approved": "", "booking": "", "notes": "", "wl": [], "base_price": "", "total_value": ""}};
+
+// ── STATE ────────────────────────────────────────────────────────
+let STATE = {
+  role: null,
+  plots: {},
+  filter: "ALL",
+  search: "",
+  selectedPlot: null,
+  refreshTimer: null,
+  pendingPin: "",
+};
+
+// ── INIT ─────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  // Keyboard PIN support
+  document.addEventListener('keydown', (e) => {
+    if (document.getElementById('login-screen').style.display !== 'none' &&
+        document.getElementById('login-screen').style.display !== '') return;
+    if (e.key >= '0' && e.key <= '9') pinPress(e.key);
+    if (e.key === 'Backspace') pinBackspace();
+    if (e.key === 'Escape') closeDetailPanel();
+  });
+
+  // Also allow keyboard when login is visible
+  document.addEventListener('keydown', (e) => {
+    if (!STATE.role) {
+      if (e.key >= '0' && e.key <= '9') pinPress(e.key);
+      if (e.key === 'Backspace') pinBackspace();
+    }
+  });
+});
+
+// ── PIN LOGIC ────────────────────────────────────────────────────
+function pinPress(digit) {
+  if (STATE.pendingPin.length >= 4) return;
+  STATE.pendingPin += digit;
+  updatePinDots();
+  if (STATE.pendingPin.length === 4) {
+    setTimeout(checkPin, 150);
+  }
+}
+
+function pinBackspace() {
+  STATE.pendingPin = STATE.pendingPin.slice(0, -1);
+  updatePinDots();
+}
+
+function pinClear() {
+  STATE.pendingPin = "";
+  updatePinDots();
+  document.getElementById('pin-error').textContent = "";
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById('pd' + i);
+    dot.classList.toggle('filled', i < STATE.pendingPin.length);
+  }
+}
+
+function checkPin() {
+  const pin = STATE.pendingPin;
+  if (pin === CONFIG.PINS.HEAD)      { loginAs("head");      return; }
+  if (pin === CONFIG.PINS.SALES)     { loginAs("sales");     return; }
+  if (pin === CONFIG.PINS.BIGSCREEN) { loginAs("bigscreen"); return; }
+  document.getElementById('pin-error').textContent = "INCORRECT PIN — TRY AGAIN";
+  STATE.pendingPin = "";
+  updatePinDots();
+  setTimeout(() => {
+    document.getElementById('pin-error').textContent = "";
+  }, 2000);
+}
+
+function loginAs(role) {
+  STATE.role = role;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('active');
+
+  // Role-specific setup
+  const badge = document.getElementById('role-badge');
+  badge.textContent = role.toUpperCase();
+  badge.className = 'role-badge ' + role;
+
+  if (role === "bigscreen") {
+    document.body.classList.add('bigscreen-mode');
+    updateBigscreenDate();
+    setInterval(updateBigscreenDate, 60000);
+  }
+
+  // Load data
+  loadPlots();
+  if (CONFIG.APPS_SCRIPT_URL !== "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    STATE.refreshTimer = setInterval(fetchLivePlots, CONFIG.REFRESH_MS);
+  }
+}
+
+function logout() {
+  STATE.role = null;
+  STATE.plots = {};
+  STATE.pendingPin = "";
+  STATE.selectedPlot = null;
+  clearInterval(STATE.refreshTimer);
+  document.body.classList.remove('bigscreen-mode');
+  document.getElementById('app').classList.remove('active');
+  document.getElementById('login-screen').style.display = '';
+  document.getElementById('detail-overlay').classList.remove('open');
+  updatePinDots();
+}
+
+function updateBigscreenDate() {
+  const now = new Date();
+  document.getElementById('bs-date').textContent =
+    now.toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) +
+    ' — ' + now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+
+// ── DATA LOADING ─────────────────────────────────────────────────
+function loadPlots() {
+  if (CONFIG.USE_LOCAL_SEED || CONFIG.APPS_SCRIPT_URL === "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    // Use seed data (offline mode)
+    for (const [id, plot] of Object.entries(SEED)) {
+      STATE.plots[parseInt(id)] = { ...plot };
+    }
+    renderGrid();
+    updateStats();
+    updateSyncLabel("SEED DATA");
+  } else {
+    fetchLivePlots();
+  }
+}
+
+function fetchLivePlots() {
+  const url = CONFIG.APPS_SCRIPT_URL +
+    "?action=all_plots&pin=" + encodeURIComponent(CONFIG.PINS[STATE.role?.toUpperCase()] || "0000");
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      if (data.success && data.plots) {
+        const newPlots = {};
+        data.plots.forEach(p => { newPlots[p.id] = p; });
+        STATE.plots = newPlots;
+        renderGrid();
+        updateStats();
+        updateSyncLabel("LIVE — " + new Date().toLocaleTimeString('en-IN'));
+      }
+    })
+    .catch(() => {
+      updateSyncLabel("OFFLINE");
+    });
+}
+
+function updateSyncLabel(txt) {
+  document.getElementById('last-sync').textContent = txt;
+}
+
+// ── GRID RENDER ───────────────────────────────────────────────────
+const ROAD_BREAKS = {
+  // Insert road labels after these plot numbers
+  // (these break the layout into visual clusters matching the site plan)
+  60:  "12M INTERNAL ROAD — A",
+  120: "12M INTERNAL ROAD — B",
+  180: "12M INTERNAL ROAD — C",
+  240: "CLUB ROAD",
+  300: "12M INTERNAL ROAD — D",
+  360: "12M INTERNAL ROAD — E",
+  420: "12M INTERNAL ROAD — F",
+  480: "ENTRY ROAD",
+};
+
+function renderGrid() {
+  const grid = document.getElementById('plot-grid');
+  grid.innerHTML = "";
+
+  const filterFn = getFilterFn();
+  const ids = Array.from({ length: 504 }, (_, i) => i + 1);
+  let visible = 0;
+
+  // Build rows
+  let currentRow = null;
+  let rowCount = 0;
+
+  ids.forEach(id => {
+    // Start new row every PLOTS_PER_ROW
+    if (rowCount % CONFIG.PLOTS_PER_ROW === 0) {
+      // Road break?
+      const prevBreak = rowCount > 0 ? rowCount : null;
+      if (prevBreak && ROAD_BREAKS[prevBreak]) {
+        const road = document.createElement('div');
+        road.className = 'road-gap';
+        road.innerHTML = `<span class="road-label">${ROAD_BREAKS[prevBreak]}</span>`;
+        grid.appendChild(road);
+      }
+      currentRow = document.createElement('div');
+      currentRow.className = 'plot-row';
+      grid.appendChild(currentRow);
+    }
+    rowCount++;
+
+    const plot = STATE.plots[id];
+    const cell = document.createElement('div');
+    const status = plot ? plot.status : 'AVAILABLE';
+    const isVilla = plot && plot.type === 'VILLA';
+
+    cell.className = `plot-cell ${status}${isVilla ? ' villa-type' : ''}`;
+    cell.dataset.id = id;
+
+    // Filter dimming
+    const passes = filterFn(plot, id);
+    if (!passes) cell.classList.add('dimmed');
+    else visible++;
+
+    cell.innerHTML = `
+      <span class="plot-num">${id}</span>
+      <span class="plot-sqft">${plot ? (plot.sqft || '') : ''}</span>
+      ${isVilla ? '<span class="plot-type-badge">V</span>' : ''}
+    `;
+
+    if (STATE.role !== 'bigscreen') {
+      cell.addEventListener('click', () => openPlotDetail(id));
+    }
+
+    currentRow.appendChild(cell);
+  });
+
+  document.getElementById('legend-count').textContent =
+    `Showing ${visible} of 504 plots`;
+}
+
+// ── FILTER LOGIC ─────────────────────────────────────────────────
+function getFilterFn() {
+  const f = STATE.filter;
+  const s = STATE.search.toLowerCase().trim();
+  return (plot, id) => {
+    if (!plot) return f === 'ALL' || f === 'AVAILABLE';
+    if (f === 'AVAILABLE' && plot.status !== 'AVAILABLE') return false;
+    if (f === 'SOLD'      && plot.status !== 'SOLD')      return false;
+    if (f === 'HOLD'      && plot.status !== 'HOLD')      return false;
+    if (f === 'WAITLIST'  && plot.status !== 'WAITLIST')  return false;
+    if (f === 'VILLA'     && plot.type   !== 'VILLA')     return false;
+    if (f === 'PLOT'      && plot.type   !== 'PLOT')      return false;
+    if (s) {
+      const matchId = String(id).includes(s);
+      const matchCustomer = (plot.customer || "").toLowerCase().includes(s);
+      const matchDim = (plot.dim || "").toLowerCase().includes(s);
+      if (!matchId && !matchCustomer && !matchDim) return false;
+    }
+    return true;
+  };
+}
+
+function setFilter(f) {
+  STATE.filter = f;
+  ['ALL','AVAILABLE','SOLD','HOLD','WAITLIST','VILLA','PLOT'].forEach(k => {
+    const el = document.getElementById('fc-' + k.toLowerCase());
+    if (el) el.classList.toggle('active', k === f);
+  });
+  renderGrid();
+}
+
+function handleSearch(val) {
+  STATE.search = val;
+  renderGrid();
+}
+
+// ── STATS UPDATE ─────────────────────────────────────────────────
+function updateStats() {
+  const counts = { AVAILABLE: 0, SOLD: 0, HOLD: 0, WAITLIST: 0 };
+  for (const p of Object.values(STATE.plots)) {
+    if (counts[p.status] !== undefined) counts[p.status]++;
+  }
+  document.getElementById('stat-av').textContent = counts.AVAILABLE;
+  document.getElementById('stat-so').textContent = counts.SOLD;
+  document.getElementById('stat-ho').textContent = counts.HOLD;
+  document.getElementById('stat-wl').textContent = counts.WAITLIST;
+}
+
+// ── DETAIL PANEL ─────────────────────────────────────────────────
+function openPlotDetail(id) {
+  const plot = STATE.plots[id];
+  if (!plot) return;
+  STATE.selectedPlot = id;
+
+  // Highlight selected
+  document.querySelectorAll('.plot-cell.selected').forEach(c => c.classList.remove('selected'));
+  const cell = document.querySelector(`.plot-cell[data-id="${id}"]`);
+  if (cell) cell.classList.add('selected');
+
+  renderPanel(plot);
+  document.getElementById('detail-overlay').classList.add('open');
+}
+
+function closePanel(e) {
+  if (e.target === document.getElementById('detail-overlay')) closeDetailPanel();
+}
+
+function closeDetailPanel() {
+  document.getElementById('detail-overlay').classList.remove('open');
+  document.querySelectorAll('.plot-cell.selected').forEach(c => c.classList.remove('selected'));
+  STATE.selectedPlot = null;
+}
+
+function renderPanel(plot) {
+  const role = STATE.role;
+  const isSold = plot.status === 'SOLD';
+  const isHold = plot.status === 'HOLD';
+  const isWL   = plot.status === 'WAITLIST';
+  const isAv   = plot.status === 'AVAILABLE';
+
+  let html = `
+    <div class="panel-header">
+      <div>
+        <div class="panel-plot-num">PLOT ${plot.id}</div>
+        <div class="panel-plot-sub">${plot.type} · ${plot.facing} FACING</div>
+      </div>
+      <div class="panel-status-badge ${plot.status}">${plot.status}</div>
+    </div>
+    <div class="panel-body">
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-lbl">DIMENSION</div>
+          <div class="info-val">${plot.dim || '—'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-lbl">AREA</div>
+          <div class="info-val">${plot.sqft ? plot.sqft.toLocaleString() + ' sq ft' : '—'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-lbl">TYPE</div>
+          <div class="info-val">${plot.type}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-lbl">ROAD SIZE</div>
+          <div class="info-val dim">${plot.road || '12 M ROAD'}</div>
+        </div>
+      </div>
+  `;
+
+  // Pricing — head only
+  if (role === 'head' && (plot.base_price || plot.total_value)) {
+    html += `
+      <div class="panel-divider"></div>
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-lbl">BASE PRICE / SQFT</div>
+          <div class="info-val">₹${Number(plot.base_price).toLocaleString()}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-lbl">TOTAL LAND VALUE</div>
+          <div class="info-val">₹${Number(plot.total_value).toLocaleString()}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Customer block — sales + head
+  if ((role === 'head' || role === 'sales') && plot.customer) {
+    html += `
+      <div class="panel-divider"></div>
+      <div class="customer-block">
+        <div class="cb-label">${isSold ? 'BUYER' : isHold ? 'HOLD FOR' : 'CUSTOMER'}</div>
+        <div class="cb-name">${plot.customer || '—'}</div>
+        ${plot.phone ? `<div class="cb-phone">${role === 'head' ? plot.phone : '***-***-' + (plot.phone||'').slice(-4)}</div>` : ''}
+        ${plot.approved ? `<div class="cb-meta">Approved by: ${plot.approved}</div>` : ''}
+        ${plot.booking  ? `<div class="cb-meta">Date: ${new Date(plot.booking).toLocaleDateString('en-IN')}</div>` : ''}
+      </div>
+    `;
+  }
+
+  // Waitlist section
+  if ((role === 'head' || role === 'sales') && plot.wl && plot.wl.length > 0) {
+    html += `
+      <div class="panel-divider"></div>
+      <div class="info-lbl" style="margin-bottom:8px">WAITLIST</div>
+      <div class="wl-list">
+    `;
+    plot.wl.forEach((entry, idx) => {
+      html += `
+        <div class="wl-entry">
+          <div class="wl-num">WL${entry.position || idx+1}</div>
+          <div class="wl-name">${entry.name}</div>
+          <div class="wl-phone">${role === 'head' ? (entry.phone || '') : '***'}</div>
+          ${role === 'head' ? `<button class="wl-remove" onclick="removeWaitlist(${plot.id},${entry.position || idx+1})">✕</button>` : ''}
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  // Notes
+  if (plot.notes) {
+    html += `<div class="panel-notes">Note: ${plot.notes}</div>`;
+  }
+
+  // ── ACTION BUTTONS (role-based) ──
+  if (role === 'head') {
+    html += `<div class="panel-divider"></div>`;
+
+    if (!isSold) {
+      // Mark as SOLD form
+      html += `
+        <div class="info-lbl" style="margin-bottom:8px">UPDATE STATUS</div>
+        <div class="panel-form" id="action-form">
+          <div class="pf-row">
+            <div>
+              <div class="pf-label">CUSTOMER NAME</div>
+              <input class="pf-input" id="f-customer" placeholder="Full name" value="${plot.customer||''}"/>
+            </div>
+            <div>
+              <div class="pf-label">PHONE</div>
+              <input class="pf-input" id="f-phone" placeholder="Mobile number" value="${plot.phone||''}"/>
+            </div>
+          </div>
+          <div class="pf-row">
+            <div>
+              <div class="pf-label">APPROVED BY</div>
+              <input class="pf-input" id="f-approved" placeholder="Head name" value="${plot.approved||''}"/>
+            </div>
+            <div>
+              <div class="pf-label">BASE PRICE / SQFT</div>
+              <input class="pf-input" id="f-price" type="number" placeholder="e.g. 5200" value="${plot.base_price||''}"/>
+            </div>
+          </div>
+          <div>
+            <div class="pf-label">NOTES</div>
+            <input class="pf-input" id="f-notes" placeholder="Any remarks" value="${plot.notes||''}"/>
+          </div>
+          <div class="action-row">
+            <button class="action-btn sold" onclick="updateStatus(${plot.id},'SOLD')">MARK SOLD</button>
+            <button class="action-btn hold" onclick="updateStatus(${plot.id},'HOLD')">MARK HOLD</button>
+            ${!isAv ? `<button class="action-btn available" onclick="updateStatus(${plot.id},'AVAILABLE')">MARK AVAILABLE</button>` : ''}
+          </div>
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="action-row">
+          <button class="action-btn available" onclick="updateStatus(${plot.id},'AVAILABLE')">REVERT TO AVAILABLE</button>
+          <button class="action-btn hold" onclick="updateStatus(${plot.id},'HOLD')">MOVE TO HOLD</button>
+        </div>
+      `;
+    }
+
+    // Add to waitlist (always, if < 3 entries)
+    const wlCount = (plot.wl || []).length;
+    if (wlCount < 3) {
+      html += `
+        <div class="panel-divider"></div>
+        <div class="info-lbl" style="margin-bottom:8px">ADD TO WAITLIST (WL${wlCount+1})</div>
+        <div class="panel-form">
+          <div class="pf-row">
+            <div>
+              <div class="pf-label">NAME</div>
+              <input class="pf-input" id="wl-name" placeholder="Customer name"/>
+            </div>
+            <div>
+              <div class="pf-label">PHONE</div>
+              <input class="pf-input" id="wl-phone" placeholder="Mobile"/>
+            </div>
+          </div>
+          <button class="action-btn waitlist" onclick="addWaitlist(${plot.id})">ADD TO WAITLIST</button>
+        </div>
+      `;
+    }
+
+  } else if (role === 'sales') {
+    // Sales can add to waitlist
+    const wlCount = (plot.wl || []).length;
+    if (wlCount < 3 && !isSold) {
+      html += `
+        <div class="panel-divider"></div>
+        <div class="info-lbl" style="margin-bottom:8px">ADD CUSTOMER TO WAITLIST</div>
+        <div class="panel-form">
+          <div class="pf-row">
+            <div>
+              <div class="pf-label">NAME</div>
+              <input class="pf-input" id="wl-name" placeholder="Customer name"/>
+            </div>
+            <div>
+              <div class="pf-label">PHONE</div>
+              <input class="pf-input" id="wl-phone" placeholder="Mobile"/>
+            </div>
+          </div>
+          <button class="action-btn waitlist" onclick="addWaitlist(${plot.id})">ADD TO WAITLIST</button>
+        </div>
+      `;
+    }
+  }
+
+  html += `</div>`;  // end panel-body
+  document.getElementById('panel-content').innerHTML = html;
+}
+
+// ── STATUS UPDATE ─────────────────────────────────────────────────
+function updateStatus(plotId, newStatus) {
+  const customer  = (document.getElementById('f-customer')?.value  || "").trim();
+  const phone     = (document.getElementById('f-phone')?.value     || "").trim();
+  const approved  = (document.getElementById('f-approved')?.value  || "").trim();
+  const price     = (document.getElementById('f-price')?.value     || "");
+  const notes     = (document.getElementById('f-notes')?.value     || "").trim();
+
+  // Update locally
+  const plot = STATE.plots[plotId];
+  if (!plot) return;
+
+  plot.status   = newStatus;
+  plot.customer = customer || (newStatus === 'AVAILABLE' ? '' : plot.customer);
+  plot.phone    = phone    || (newStatus === 'AVAILABLE' ? '' : plot.phone);
+  plot.approved = approved || (newStatus === 'AVAILABLE' ? '' : plot.approved);
+  plot.notes    = notes;
+  if (price) plot.base_price = price;
+  if (newStatus === 'AVAILABLE') {
+    plot.customer = ''; plot.phone = ''; plot.approved = '';
+    plot.base_price = ''; plot.total_value = '';
+  }
+
+  renderGrid();
+  updateStats();
+  renderPanel(plot);
+  showToast(`Plot ${plotId} → ${newStatus}`);
+
+  // Push to Apps Script if configured
+  if (CONFIG.APPS_SCRIPT_URL !== "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'update_status',
+        pin: CONFIG.PINS.HEAD,
+        plot_id: plotId, status: newStatus,
+        customer_name: customer, customer_phone: phone,
+        approved_by: approved, base_price: price, notes: notes,
+      })
+    }).catch(() => {});
+  }
+}
+
+// ── WAITLIST ─────────────────────────────────────────────────────
+function addWaitlist(plotId) {
+  const name  = (document.getElementById('wl-name')?.value  || "").trim();
+  const phone = (document.getElementById('wl-phone')?.value || "").trim();
+  if (!name) { showToast("Please enter customer name"); return; }
+
+  const plot = STATE.plots[plotId];
+  if (!plot) return;
+  if (!plot.wl) plot.wl = [];
+  if (plot.wl.length >= 3) { showToast("Waitlist full (max 3)"); return; }
+
+  plot.wl.push({ position: plot.wl.length + 1, name, phone });
+  if (plot.status === 'AVAILABLE') plot.status = 'WAITLIST';
+
+  renderGrid();
+  updateStats();
+  renderPanel(plot);
+  showToast(`${name} added to WL${plot.wl.length}`);
+
+  if (CONFIG.APPS_SCRIPT_URL !== "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'add_waitlist', pin: CONFIG.PINS[STATE.role?.toUpperCase()],
+        plot_id: plotId, wl_name: name, wl_phone: phone,
+      })
+    }).catch(() => {});
+  }
+}
+
+function removeWaitlist(plotId, position) {
+  const plot = STATE.plots[plotId];
+  if (!plot || !plot.wl) return;
+  plot.wl = plot.wl.filter(e => e.position !== position);
+  plot.wl.forEach((e, i) => e.position = i + 1);
+  if (plot.wl.length === 0 && plot.status === 'WAITLIST') plot.status = 'AVAILABLE';
+
+  renderGrid(); updateStats(); renderPanel(plot);
+  showToast(`Waitlist entry removed`);
+
+  if (CONFIG.APPS_SCRIPT_URL !== "PASTE_YOUR_APPS_SCRIPT_URL_HERE") {
+    fetch(CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'remove_waitlist_entry', pin: CONFIG.PINS.HEAD,
+        plot_id: plotId, position: position,
+      })
+    }).catch(() => {});
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── KEYBOARD SHORTCUTS ────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDetailPanel();
+  if (e.key === 'F5') { e.preventDefault(); fetchLivePlots(); }
+});
+</script>
+</body>
+</html>
